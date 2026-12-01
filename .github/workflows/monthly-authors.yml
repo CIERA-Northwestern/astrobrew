@@ -30,7 +30,7 @@ jobs:
       - name: Scrape author list
         run: |
           for attempt in 1 2 3; do
-            if python scripts/scrape_authors.py; then
+            if python _scripts/scrape_authors.py; then
               exit 0
             fi
 

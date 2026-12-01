@@ -1,0 +1,9 @@
+# Development files are kept in Git but are not published by GitHub Pages.
+# _scripts/ and _tests/ are already excluded by Jekyll's underscore convention.
+exclude:
+  - config
+  - README.md
+  - DEVELOPMENT.md
+  - TESTS.md
+  - requirements.txt
+  - pytest.ini

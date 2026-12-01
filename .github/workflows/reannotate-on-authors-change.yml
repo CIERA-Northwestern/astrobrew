@@ -27,7 +27,7 @@ jobs:
           python-version: "3.11"
 
       - name: Re-annotate existing data with updated author list
-        run: python scripts/scrape.py --reannotate
+        run: python _scripts/scrape.py --reannotate
 
       - name: Commit and push data
         run: |

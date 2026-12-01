@@ -5,11 +5,11 @@ Normal runs fetch the latest 200 papers and update data/today.json. Older
 listing days are kept in data/today-1.json through data/today-5.json.
 
 Usage:
-  python scripts/scrape.py [YYYY-MM-DD]
-  python scripts/scrape.py --bootstrap N [YYYY-MM-DD]   # first-run seed for today.json
-  python scripts/scrape.py --bootstrap-history          # seed today.json through today-5.json
-  python scripts/scrape.py --bootstrap-history --api-enrich
-  python scripts/scrape.py --reannotate                 # re-tag today*.json in-place
+  python _scripts/scrape.py [YYYY-MM-DD]
+  python _scripts/scrape.py --bootstrap N [YYYY-MM-DD]   # first-run seed for today.json
+  python _scripts/scrape.py --bootstrap-history          # seed today.json through today-5.json
+  python _scripts/scrape.py --bootstrap-history --api-enrich
+  python _scripts/scrape.py --reannotate                 # re-tag today*.json in-place
 """
 
 import sys

@@ -8,7 +8,7 @@ This document summarizes the features built for the astro coffee page, in the or
 
 **Branch:** `main` (initial commit)
 
-- `scripts/scrape.py` — queries the arXiv Atom XML API for all `astro-ph.*` papers on a given date, paginates with a 3 s rate-limit delay, and writes `data/today.json`
+- `_scripts/scrape.py` — queries the arXiv Atom XML API for all `astro-ph.*` papers on a given date, paginates with a 3 s rate-limit delay, and writes `data/today.json`
 - `data/index.json` — stores the current listing date; the data file is always named `today.json`
 - `index.html` + `app.js` + `style.css` — static frontend served by GitHub Pages
   - Date navigator (prev/next/dropdown)
@@ -21,7 +21,7 @@ This document summarizes the features built for the astro coffee page, in the or
 
 ## 2. Local author highlighting
 
-- `scripts/scrape_authors.py` — scrapes the Princeton Astronomy people page (Faculty, Postdocs, Grad Students) using `cloudscraper` + `beautifulsoup4` to bypass Cloudflare; writes `config/authors.json`
+- `_scripts/scrape_authors.py` — scrapes the Princeton Astronomy people page (Faculty, Postdocs, Grad Students) using `cloudscraper` + `beautifulsoup4` to bypass Cloudflare; writes `config/authors.json`
 - Smart name matching in `app.js`:
   - Handles both arXiv format (`"Last, First"`) and Princeton format (`"First Last"`)
   - Strips honorific titles (Dr., Prof.) and name suffixes (Jr., III)
@@ -34,8 +34,8 @@ This document summarizes the features built for the astro coffee page, in the or
 
 ## 3. Unit tests and CI
 
-- `tests/test_scrape.py` — 43 tests covering `build_query_url`, `get_target_date`, `parse_entry`, `update_index`, `parse_name_parts`, `has_strong_local_author`, `load_favorite_authors`, `archive_strong_papers`, and skip-unchanged logic
-- `tests/test_scrape_authors.py` — 7 tests covering the Princeton people scraper
+- `_tests/test_scrape.py` — 43 tests covering `build_query_url`, `get_target_date`, `parse_entry`, `update_index`, `parse_name_parts`, `has_strong_local_author`, `load_favorite_authors`, `archive_strong_papers`, and skip-unchanged logic
+- `_tests/test_scrape_authors.py` — 7 tests covering the Princeton people scraper
 - `TESTS.md` — describes the test suite
 - `.github/workflows/tests.yml` — runs `ruff check` + `pytest` on every PR and push to `main`
 
@@ -77,7 +77,7 @@ Both files are fetched at page load and merged (manual entries take precedence).
 
 ## 7. Data backfill (PR #1)
 
-- Ran `scripts/scrape.py` for each of the last 10 weekdays to seed `data/` before the first scheduled Action fired.
+- Ran `_scripts/scrape.py` for each of the last 10 weekdays to seed `data/` before the first scheduled Action fired.
 
 ---
 
@@ -97,7 +97,7 @@ Both files are fetched at page load and merged (manual entries take precedence).
 
 ## 10. Smarter scraping (PR #5)
 
-Two improvements to `scripts/scrape.py`:
+Two improvements to `_scripts/scrape.py`:
 
 **Skip unchanged runs** — after fetching, compare the new paper count against the existing file. If the count has not increased, skip writing and exit early. The workflow's existing `git diff --cached --quiet` guard prevents an empty commit either way.
 
@@ -117,7 +117,7 @@ The frontend's local author view loads from both `data/index.json` and `data/loc
 
 ## 12. Correct arXiv listing date and submission window (PR #9)
 
-Three interrelated fixes to `scripts/scrape.py`:
+Three interrelated fixes to `_scripts/scrape.py`:
 
 **Correct listing date** — `get_target_date()` now returns the arXiv announcement date (e.g. Friday for papers announced Thursday night). Rule: `prev_business_day(today ET)` after 14:00 ET, else `prev_business_day(yesterday ET)`.
 
@@ -147,7 +147,7 @@ Two new sort options replace the old ambiguous "Default (arXiv order)":
 
 ### Scraping — diff-based approach
 
-`scripts/scrape.py` now uses a snapshot-diff strategy instead of a date-window query:
+`_scripts/scrape.py` now uses a snapshot-diff strategy instead of a date-window query:
 
 1. **Fetch** the 1000 most recently submitted `astro-ph.*` papers from the arXiv API (no date filter, sorted by `submittedDate` descending).
 2. **Diff** against `data/archive.json` (the previous 1000-paper snapshot). Papers in the new fetch but not in the archive are the day's new listings.
@@ -175,7 +175,7 @@ The frontend reads these fields directly, eliminating all client-side string com
 
 ### Author scraper
 
-Added `Associated Faculty & Department Affiliates` page to `scripts/scrape_authors.py`. Author list grew from 146 to 168 names.
+Added `Associated Faculty & Department Affiliates` page to `_scripts/scrape_authors.py`. Author list grew from 146 to 168 names.
 
 ---
 
@@ -194,7 +194,7 @@ The selected mode is persisted in `localStorage` and applied on every render.
 
 **Author list truncation** — papers with more than 5 authors show the first 5 followed by a "… and N more" link; clicking expands to the full list, with a "(collapse)" link to shrink it back. Strong-match papers always show the full author list so no highlighted name is hidden.
 
-**Refined author matching** — `match_author()` in `scripts/scrape.py` gains two new strong-match rules:
+**Refined author matching** — `match_author()` in `_scripts/scrape.py` gains two new strong-match rules:
 
 | Case | Example | Result |
 |------|---------|--------|
@@ -226,7 +226,7 @@ Two changes to `.github/workflows/daily-scrape.yml`:
 
 The per-day listing file was previously named `data/YYYY-MM-DD.json` (e.g. `data/2026-03-06.json`), where the date is the arXiv announcement date — not the actual current date. This caused confusing mismatches (e.g. a file named `2026-03-06` appearing on `2026-03-09`).
 
-- `scripts/scrape.py` now always writes to `data/today.json`
+- `_scripts/scrape.py` now always writes to `data/today.json`
 - `app.js` fetches `data/today.json` directly
 - `data/index.json` now stores **today's UTC date** (when the scraper ran) for the header display; the arXiv batch date is stored in `today.json`'s `date` field
 
@@ -246,7 +246,7 @@ The per-day listing file was previously named `data/YYYY-MM-DD.json` (e.g. `data
 
 ## 18. Refined author matching rules (PR #20)
 
-All changes are in `match_author()` in `scripts/scrape.py`. The complete rule table:
+All changes are in `match_author()` in `_scripts/scrape.py`. The complete rule table:
 
 | arXiv name | Fav name | Result |
 |---|---|---|
@@ -260,7 +260,7 @@ All changes are in `match_author()` in `scripts/scrape.py`. The complete rule ta
 | Conflicting middle initials | `M. A. Kunz` vs `Matthew W. Kunz` | none |
 | Conflicting full first names (both ≥ 2 chars after dot removal) | `Yujie Chen` vs `Yixian Chen` | none |
 
-**`--reannotate` flag** — `python scripts/scrape.py --reannotate` re-runs `annotate_papers` on the retained `today*.json` listing files in-place without any API calls. Useful after updating matching rules or the authors list.
+**`--reannotate` flag** — `python _scripts/scrape.py --reannotate` re-runs `annotate_papers` on the retained `today*.json` listing files in-place without any API calls. Useful after updating matching rules or the authors list.
 
 **`config/authors_manual.json`** — added `"Eve Ostriker"` (no middle initial) so that `E. Ostriker` produces a strong match. The auto-scraped entry `"Eve C. Ostriker"` handles `E. C. Ostriker`. Later additions: `"Jake Nibauer"` (2026-03-12).
 
@@ -310,8 +310,8 @@ Affects `.github/workflows/daily-scrape.yml`, `monthly-authors.yml`, and `tests.
 
 A daily scrape failure was caused by an arXiv author name with a middle-name token that was just `"."`. After `.replace(".", "")` it became an empty string, and `""[0]` raised `IndexError`.
 
-- `scripts/scrape.py`: extract the stripped middle token into a variable; only index `[0]` if the string is non-empty (both arXiv `"Last, First ."` and Princeton `"First . Last"` formats fixed)
-- `tests/test_scrape.py`: added `test_parse_name_parts_dot_only_middle_token` regression test
+- `_scripts/scrape.py`: extract the stripped middle token into a variable; only index `[0]` if the string is non-empty (both arXiv `"Last, First ."` and Princeton `"First . Last"` formats fixed)
+- `_tests/test_scrape.py`: added `test_parse_name_parts_dot_only_middle_token` regression test
 
 ---
 
@@ -327,7 +327,7 @@ Changed paper title from a link to a clickable span that toggles the abstract op
 
 ## 23. Retry logic for transient arXiv API errors (PR #35)
 
-`fetch_xml` in `scripts/scrape.py` had no retry logic. The arXiv API intermittently returns transient errors that crashed the entire scraper run on the very first request:
+`fetch_xml` in `_scripts/scrape.py` had no retry logic. The arXiv API intermittently returns transient errors that crashed the entire scraper run on the very first request:
 
 | Date | Error |
 |------|-------|
@@ -350,7 +350,7 @@ Added `import urllib.error` to the module imports.
 
 The scraper was using `http://export.arxiv.org/api/query`. arXiv now permanently redirects HTTP to HTTPS (301 Moved Permanently), and Python's `urllib` cannot follow a cross-protocol redirect, causing an infinite redirect loop error. After the retry logic from PR #35 exhausted all 429 retries, the final attempt hit this 301 and crashed.
 
-Changed `BASE_URL` in `scripts/scrape.py` from `http://` to `https://`.
+Changed `BASE_URL` in `_scripts/scrape.py` from `http://` to `https://`.
 
 ---
 
@@ -358,7 +358,7 @@ Changed `BASE_URL` in `scripts/scrape.py` from `http://` to `https://`.
 
 Replaced the 1000-paper archive workflow with explicit day-history files:
 
-- `scripts/scrape.py` normal runs now fetch the latest 200 astro-ph papers, group them by arXiv listing date, and update `data/today.json`
+- `_scripts/scrape.py` normal runs now fetch the latest 200 astro-ph papers, group them by arXiv listing date, and update `data/today.json`
 - Previous listings rotate through `data/today-1.json` ... `data/today-5.json`
 - `--bootstrap-history` fetches up to 1000 papers in one request and seeds the six retained listing files
 - `--reannotate` now processes all existing `today*.json` files
@@ -420,12 +420,12 @@ history because they need multiple days.
 
 ## 31. Split scraper implementation into modules
 
-Refactored the monolithic `scripts/scrape.py` into a `scripts/scraper/` package
+Refactored the monolithic `_scripts/scrape.py` into a `_scripts/scraper/` package
 organized by responsibility: configuration, date helpers, paper normalization,
 HTTP helpers, arXiv API parsing, arXiv HTML parsing, fallback fetch orchestration,
 author/discussed annotation, archive storage, rolling history, and workflows.
 
-`scripts/scrape.py` remains the stable command entrypoint and owns CLI argument
+`_scripts/scrape.py` remains the stable command entrypoint and owns CLI argument
 dispatch. Tests import the focused modules directly instead of relying on a
 broad compatibility facade.
 

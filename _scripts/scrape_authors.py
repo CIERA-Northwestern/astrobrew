@@ -3,7 +3,7 @@
 Scrape the Northwestern CIERA directory and update config/authors.json.
 
 Usage:
-    python scripts/scrape_authors.py [--dry-run]
+    python _scripts/scrape_authors.py [--dry-run]
 
 Requirements:
     pip install requests beautifulsoup4

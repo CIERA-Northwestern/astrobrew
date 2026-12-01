@@ -1,4 +1,4 @@
-"""Unit tests for scripts/scrape_authors.py."""
+"""Unit tests for _scripts/scrape_authors.py."""
 
 import json
 import sys
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "_scripts"))
 
 import scrape_authors
 
@@ -132,7 +132,7 @@ def test_main_writes_authors_json(tmp_path):
     def fake_path(*args):
         """Redirect Path(__file__) so the script writes into tmp_path."""
         if args and str(args[0]) == scrape_authors.__file__:
-            return tmp_path / "scripts" / "scrape_authors.py"
+            return tmp_path / "_scripts" / "scrape_authors.py"
         return original_path(*args)
 
     with patch.object(scrape_authors._scraper, "get", return_value=mock_resp), \

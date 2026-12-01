@@ -41,13 +41,17 @@ In your repository → **Settings → Pages**:
 
 ### 3. Enable the GitHub Action
 
-The workflow in `.github/workflows/daily-scrape.yml` runs on the following schedule,
-timed around arXiv's ~8 PM ET daily announcement. Times are New York local time:
+The workflow in `.github/workflows/daily-scrape.yml` checks hourly at minute :17
+(UTC, also minute :17 in Chicago). GitHub may delay or drop scheduled triggers;
+manual dispatch remains available. Concurrent scrape runs are serialized.
 
-| Runs | NY time | Days |
-|------|---------|------|
-| Evening | 9:17 PM | Sun–Thu |
-| Catch-up | 1:17 AM, 5:17 AM, 9:17 AM | Mon–Fri |
+Each run logs its trigger and previous listing, scrapes, then independently checks
+the saved listing date against arXiv's live HTML listing. It also validates the
+index, paper count, and unique IDs. Failed checks retry up to three times and then
+fail the workflow instead of silently succeeding. The Actions summary reports
+freshness and whether a data commit was created. An unchanged but current listing
+passes without a commit; `fetched_at` records the last data change, not every check.
+A successful data push still needs the separate Pages deployment to complete.
 
 To run it manually: **Actions → Daily arXiv scrape → Run workflow** (no inputs required).
 
@@ -93,13 +97,13 @@ first monthly Action fires:
 
 ```bash
 pip install -r requirements.txt
-python scripts/scrape_authors.py
+python _scripts/scrape_authors.py
 ```
 
 The directory source is https://ciera.northwestern.edu/directory/. Current research groups are included; administrative staff and postdoctoral alumni are excluded. Missing or empty groups abort the update to protect the existing roster.
 
 To adapt for a different institution, edit `PAGES`, `GROUPS`, and CSS selectors in
-`scripts/scrape_authors.py`. Use `--dry-run` to preview without writing.
+`_scripts/scrape_authors.py`. Use `--dry-run` to preview without writing.
 
 Names are matched by last name (exact) then first name. **Strong** match (bold purple): exact first name, hyphenated initials matching a hyphenated first name (`C.-G.` == `Chang-Goo`), or first + middle initial both match (`M. W.` == `Matthew W.`). **Weak** match (italic teal): first initial only against a non-hyphenated fav name. **No match**: single initial against a hyphenated fav name (`C. Kim` vs `Chang-Goo Kim`), arXiv provides a middle initial the fav lacks (`G. A. Livadiotis` vs `George Livadiotis`), conflicting middle initials (`M. A. Kunz` vs `Matthew W. Kunz`), or conflicting full first names (`Yujie Chen` vs `Yixian Chen`). To get a strong match for someone who publishes under an abbreviated name, add that form to `config/authors_manual.json` (e.g. `"G. Livadiotis"`). Titles (Dr., Sir) and suffixes (Jr., III) are ignored.
 
@@ -127,23 +131,23 @@ pip install -r requirements.txt
 
 # First-time setup: seed today.json through today-5.json
 # Uses arXiv's recent HTML listing for authoritative listing dates
-python scripts/scrape.py --bootstrap-history
+python _scripts/scrape.py --bootstrap-history
 
 # Optional: also call the arXiv API to fill missing abstracts after HTML bootstrap
-python scripts/scrape.py --bootstrap-history --api-enrich
+python _scripts/scrape.py --bootstrap-history --api-enrich
 
 # Subsequent runs (automated by GitHub Action): fetch latest 200 and update rolling history
 # If the arXiv API is throttled or unavailable, the scraper falls back to arXiv's /new HTML listing.
-python scripts/scrape.py
+python _scripts/scrape.py
 
 # When today-5.json is purged, it is stored in data/archive/YYYY.sqlite
 # for future search features.
 
 # Scrape a specific date manually
-python scripts/scrape.py 2026-03-06
+python _scripts/scrape.py 2026-03-06
 
 # Update the author list from the Northwestern CIERA directory
-python scripts/scrape_authors.py
+python _scripts/scrape_authors.py
 
 # Serve locally
 python -m http.server 8000
@@ -164,3 +168,11 @@ a page session still use the existing in-memory listing cache.
 GitHub Pages controls the HTML response and CDN caching headers. Already-cached
 HTML may need one hard refresh after this change deploys; this change cannot
 retroactively update a document already held by a browser or an open tab.
+
+## Published files
+
+GitHub Pages uses Jekyll to omit `_scripts/` and `_tests/` from the published site.
+`_config.yml` also excludes the author configuration and development documents.
+The browser still loads `data/`, `app.js`, `style.css`, and the HTML pages normally.
+These exclusions affect Pages output; they do not make files private in GitHub
+or hide them when using a plain local HTTP server.

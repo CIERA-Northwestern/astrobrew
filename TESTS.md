@@ -3,16 +3,16 @@
 Run all tests with:
 
 ```bash
-python -m pytest tests/ -v
+python -m pytest _tests/ -v
 ```
 
 No network access is required — all HTTP calls are mocked.
 
 ---
 
-## `tests/test_scrape.py` — arXiv scraper (103 tests)
+## `_tests/test_scrape.py` — arXiv scraper (103 tests)
 
-Tests for `scripts/scrape.py`. Uses a minimal Atom XML fixture that mirrors the
+Tests for `_scripts/scrape.py`. Uses a minimal Atom XML fixture that mirrors the
 structure returned by the arXiv API.
 
 ### `build_query_url`
@@ -200,9 +200,9 @@ tests run instantly.
 
 ---
 
-## `tests/test_scrape_authors.py` — Princeton Astro people scraper (7 tests)
+## `_tests/test_scrape_authors.py` — Princeton Astro people scraper (7 tests)
 
-Tests for `scripts/scrape_authors.py`. All HTTP requests are mocked via
+Tests for `_scripts/scrape_authors.py`. All HTTP requests are mocked via
 `unittest.mock.patch` on the `cloudscraper` session; no real network traffic is
 generated. The helper `make_html(names)` builds minimal HTML that matches the
 Princeton site's CSS class structure.

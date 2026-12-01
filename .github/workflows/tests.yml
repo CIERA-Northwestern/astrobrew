@@ -20,7 +20,7 @@ jobs:
         run: pip install -r requirements.txt pytest
 
       - name: Lint
-        run: ruff check scripts/ tests/
+        run: ruff check _scripts/ _tests/
 
       - name: Run tests
-        run: python -m pytest tests/ -v
+        run: python -m pytest _tests/ -v

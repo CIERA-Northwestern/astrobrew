@@ -1,4 +1,4 @@
-"""Unit tests for scripts/sync_discussed.py."""
+"""Unit tests for _scripts/sync_discussed.py."""
 
 import json
 import sys
@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-# Add scripts/ to path so we can import without installing
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+# Add _scripts/ to path so we can import without installing
+sys.path.insert(0, str(Path(__file__).parent.parent / "_scripts"))
 
 import sync_discussed
 

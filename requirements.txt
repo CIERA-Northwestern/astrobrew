@@ -1,5 +1,5 @@
-# Required for scripts/scrape_authors.py only.
-# scripts/scrape.py uses Python stdlib exclusively.
+# Required for _scripts/scrape_authors.py only.
+# _scripts/scrape.py uses Python stdlib exclusively.
 cloudscraper
 beautifulsoup4
 ruff==0.15.4

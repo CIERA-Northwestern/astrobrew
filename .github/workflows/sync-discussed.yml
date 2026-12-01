@@ -28,7 +28,7 @@ jobs:
       - name: Sync discussed issues into data/discussed.json
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/sync_discussed.py
+        run: python _scripts/sync_discussed.py
 
       - name: Commit and push data
         run: |

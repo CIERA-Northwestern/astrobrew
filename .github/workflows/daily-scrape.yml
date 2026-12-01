@@ -2,23 +2,22 @@ name: Daily arXiv scrape
 
 on:
   schedule:
-    # GitHub Actions supports timezone-aware schedules. These run in New York
-    # local time and intentionally avoid the top of the hour.
-    # The discussed sync runs earlier in the morning so this scrape can annotate
-    # papers directly from data/discussed.json, the same way local authors are
-    # annotated during scraping.
-    - cron: "17 21 * * 0-4"
-      timezone: "America/New_York"
-    - cron: "17 1,5,9 * * 1-5"
-      timezone: "America/New_York"
+    # UTC: retry hourly so one dropped scheduled event does not cost a full day.
+    # The minute stays :17 in Chicago in both CST and CDT.
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: daily-arxiv-scrape
+  cancel-in-progress: false
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -30,8 +29,31 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run scraper
-        run: python scripts/scrape.py
+      - name: Log trigger and saved listing
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          date -u
+          echo "Trigger: $EVENT_NAME; schedule: $SCHEDULE"
+          git log -1 --format='%h %ci %s'
+          python -c 'import json; d=json.load(open("data/today.json")); print("Before scrape:", {k:d.get(k) for k in ("date", "fetched_at", "total")})'
+
+      - name: Scrape and verify against arXiv (up to three attempts)
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::Sync attempt $attempt"
+            if python -u _scripts/scrape.py && python -u _scripts/check_sync.py; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 60
+            fi
+          done
+          echo "::error::arXiv sync failed verification after three attempts. See logs and job summary."
+          exit 1
 
       - name: Commit and push data
         run: |
@@ -40,8 +62,11 @@ jobs:
           git add data/
           # Only commit if there are changes
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "Verified current listing; no data changes to commit."
+            echo "Verified current listing; no data changes, so no commit was created." >> "$GITHUB_STEP_SUMMARY"
           else
+            git diff --cached --stat
             git commit -m "chore: update arXiv data $(date -u +%Y-%m-%d)"
             git push
+            echo "Published data commit: $(git rev-parse HEAD). Pages deployment runs separately." >> "$GITHUB_STEP_SUMMARY"
           fi

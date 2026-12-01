@@ -11,9 +11,9 @@ from datetime import datetime, timezone, timedelta
 
 import pytest
 
-# Add scripts/ to path so we can import without installing
+# Add _scripts/ to path so we can import without installing
 import sys
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "_scripts"))
 
 from scraper import archive, arxiv_api, arxiv_html, config, dates, metadata
 import scraper.authors as authors_mod
