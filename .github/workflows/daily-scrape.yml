@@ -2,9 +2,15 @@ name: Daily arXiv scrape
 
 on:
   schedule:
-    # UTC: retry hourly so one dropped scheduled event does not cost a full day.
-    # The minute stays :17 in Chicago in both CST and CDT.
-    - cron: "17 * * * *"
+    # arXiv announces at 20:00 Eastern, Sunday–Thursday.
+    # Check frequently near release, then every few hours into the next morning.
+    # IANA timezone keeps these aligned with arXiv through CST/CDT changes.
+    - cron: "7,22,37,52 20 * * 0-4"
+      timezone: "America/New_York"
+    - cron: "17 21,23 * * 0-4"
+      timezone: "America/New_York"
+    - cron: "17 2,5,8,11 * * 1-5"
+      timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:

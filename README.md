@@ -41,9 +41,19 @@ In your repository → **Settings → Pages**:
 
 ### 3. Enable the GitHub Action
 
-The workflow in `.github/workflows/daily-scrape.yml` checks hourly at minute :17
-(UTC, also minute :17 in Chicago). GitHub may delay or drop scheduled triggers;
-manual dispatch remains available. Concurrent scrape runs are serialized.
+The workflow in `.github/workflows/daily-scrape.yml` checks shortly after arXiv's
+8 PM Eastern announcement. The schedule uses `America/New_York` to follow daylight
+saving time automatically. In Chicago time:
+
+| Checks | Chicago time | Days |
+|--------|--------------|------|
+| After announcement | 7:07, 7:22, 7:37, 7:52 PM | Sunday–Thursday |
+| Evening catch-up | 8:17, 10:17 PM | Sunday–Thursday |
+| Overnight and morning catch-up | 1:17, 4:17, 7:17, 10:17 AM | Monday–Friday |
+
+GitHub may delay or drop scheduled triggers; these are requested start times,
+not guarantees. Manual dispatch remains available. Concurrent scrape runs are
+serialized. arXiv may defer announcements for holidays.
 
 Each run logs its trigger and previous listing, scrapes, then independently checks
 the saved listing date against arXiv's live HTML listing. It also validates the
