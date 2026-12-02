@@ -5,7 +5,7 @@ import json
 from .archive import archive_listing
 from .config import FETCH_SIZE, HISTORY_DAYS
 from .discussed import annotate_discussed_papers
-from .paper import utc_now_iso, utc_today
+from .paper import utc_now_iso
 
 
 def history_filename(offset):
@@ -142,12 +142,17 @@ def group_papers_by_listing_date(papers):
 
 
 def update_index(data_dir):
-    """Write data/index.json with today's UTC date."""
-    today_utc = utc_today()
+    """Point the frontend at the saved listing, independent of the UTC clock."""
+    listing = load_listing(history_path(data_dir, 0))
+    if not listing or not listing.get("date"):
+        raise ValueError("Cannot update index: today.json has no listing date")
     index_path = data_dir / "index.json"
+    expected = {"current": listing["date"]}
+    if load_listing(index_path) == expected:
+        return
     with open(index_path, "w") as f:
-        json.dump({"current": today_utc}, f, indent=2)
-    print(f"  Updated index.json: current={today_utc}")
+        json.dump(expected, f, indent=2)
+    print(f"  Updated index.json: current={listing['date']}")
 
 
 def update_history_for_date(

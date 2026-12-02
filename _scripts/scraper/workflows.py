@@ -153,7 +153,7 @@ def run_scrape(data_dir, repo_root, arxiv_date, explicit_date=False, bootstrap_n
         print(f"  No fetched papers matched arXiv date {arxiv_date}. Skipping.")
         return
 
-    new_count = update_history_for_date(
+    update_history_for_date(
         data_dir,
         arxiv_date,
         target_papers,
@@ -161,7 +161,6 @@ def run_scrape(data_dir, repo_root, arxiv_date, explicit_date=False, bootstrap_n
         discussed_papers=discussed_papers,
         allow_same_date_append=authoritative_dates,
     )
-    if new_count == 0:
-        return
+    # Repair an old index even when the paper list did not change.
     update_index(data_dir)
     print("Done.")

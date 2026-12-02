@@ -719,16 +719,19 @@ def test_group_papers_by_listing_date():
 # ── update_index ──────────────────────────────────────────────────────────────
 
 def test_update_index_writes_current(tmp_path):
+    history_mod.save_listing(tmp_path / "today.json", "2026-03-09", [make_paper("A")])
     history_mod.update_index(tmp_path)
     index = json.loads((tmp_path / "index.json").read_text())
-    datetime.strptime(index["current"], "%Y-%m-%d")  # valid YYYY-MM-DD
+    assert index["current"] == "2026-03-09"  # listing date, even on another UTC day
 
 
 def test_update_index_overwrites(tmp_path):
+    history_mod.save_listing(tmp_path / "today.json", "2026-03-09", [make_paper("A")])
     history_mod.update_index(tmp_path)
+    history_mod.save_listing(tmp_path / "today.json", "2026-03-10", [make_paper("B")])
     history_mod.update_index(tmp_path)
     index = json.loads((tmp_path / "index.json").read_text())
-    assert "current" in index
+    assert index["current"] == "2026-03-10"
 
 
 # ── rolling today.json write logic ────────────────────────────────────────────
@@ -1152,3 +1155,29 @@ def test_run_scrape_verifies_api_dates_before_same_date_append(tmp_path, monkeyp
     today = json.loads((tmp_path / "today.json").read_text())
     assert today["date"] == "2026-06-05"
     assert [paper["id"] for paper in today["papers"]] == ["OLD"]
+
+
+@pytest.mark.parametrize("status", [403, 500, 502, 504])
+def test_api_errors_fall_back_to_html(monkeypatch, status):
+    def rejected(**kwargs):
+        raise urllib.error.HTTPError("", status, "API unavailable", {}, None)
+    monkeypatch.setattr(scrape_fetch, "fetch_latest_papers", rejected)
+    monkeypatch.setattr(scrape_fetch, "fetch_latest_papers_from_listing", lambda **kwargs: [{"id": "HTML"}])
+    assert scrape_fetch.fetch_latest_papers_with_fallback() == [{"id": "HTML"}]
+
+
+def test_unchanged_scrape_repairs_wrong_index(tmp_path, monkeypatch):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "authors.json").write_text('{"authors": []}')
+    paper = make_paper("A", "2026-12-01")
+    paper["_listing_source"] = "html"
+    history_mod.save_listing(tmp_path / "today.json", "2026-12-01", [paper])
+    (tmp_path / "index.json").write_text('{"current": "2026-12-02"}')
+    monkeypatch.setattr(scrape_workflows, "fetch_latest_papers_with_fallback", lambda **kwargs: [paper])
+    scrape_workflows.run_scrape(tmp_path, tmp_path, "2026-12-01")
+    assert json.loads((tmp_path / "index.json").read_text())["current"] == "2026-12-01"
+
+
+def test_index_requires_saved_listing(tmp_path):
+    with pytest.raises(ValueError, match="today.json has no listing date"):
+        history_mod.update_index(tmp_path)
