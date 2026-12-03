@@ -1108,53 +1108,8 @@ def test_bootstrap_history_skips_unchanged_listing_write(tmp_path, monkeypatch):
     assert today["fetched_at"] == "2026-01-01T00:00:00Z"
 
 
-def test_run_scrape_keeps_clock_date_when_newer_late_listing_exists(tmp_path, monkeypatch):
-    """A partial newer HTML listing must not roll the expected listing forward."""
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "authors.json").write_text(json.dumps({"authors": []}))
-    history_mod.save_listing(tmp_path / "today.json", "2026-06-04", [make_paper("J4A", "2026-06-04")])
-    fetched = [
-        make_paper("J5A", "2026-06-05"),
-        make_paper("J5B", "2026-06-05"),
-        make_paper("J5C", "2026-06-05"),
-        make_paper("J4A", "2026-06-04"),
-        make_paper("J4B", "2026-06-04"),
-    ]
-    for paper in fetched:
-        paper["_listing_source"] = "html"
-
-    monkeypatch.setattr(scrape_workflows, "fetch_latest_papers_with_fallback", lambda **kwargs: fetched)
-
-    scrape_workflows.run_scrape(tmp_path, tmp_path, "2026-06-04")
-
-    today = json.loads((tmp_path / "today.json").read_text())
-    assert today["date"] == "2026-06-04"
-    assert [paper["id"] for paper in today["papers"]] == ["J4A", "J4B"]
-    assert not (tmp_path / "today-1.json").exists()
 
 
-def test_run_scrape_verifies_api_dates_before_same_date_append(tmp_path, monkeypatch):
-    """API-derived same-date papers are not appended when HTML maps them newer."""
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "authors.json").write_text(json.dumps({"authors": []}))
-    history_mod.save_listing(tmp_path / "today.json", "2026-06-05", [make_paper("OLD", "2026-06-05")])
-    api_papers = [
-        make_paper("OLD", "2026-06-05"),
-        make_paper("NEW", "2026-06-05"),
-    ]
-    html_papers = [
-        make_paper("NEW", "2026-06-08"),
-        make_paper("OLD", "2026-06-05"),
-    ]
-
-    monkeypatch.setattr(scrape_workflows, "fetch_latest_papers_with_fallback", lambda **kwargs: api_papers)
-    monkeypatch.setattr(scrape_workflows, "fetch_latest_papers_from_listing", lambda **kwargs: html_papers)
-
-    scrape_workflows.run_scrape(tmp_path, tmp_path, "2026-06-05")
-
-    today = json.loads((tmp_path / "today.json").read_text())
-    assert today["date"] == "2026-06-05"
-    assert [paper["id"] for paper in today["papers"]] == ["OLD"]
 
 
 @pytest.mark.parametrize("status", [403, 500, 502, 504])
@@ -1166,16 +1121,6 @@ def test_api_errors_fall_back_to_html(monkeypatch, status):
     assert scrape_fetch.fetch_latest_papers_with_fallback() == [{"id": "HTML"}]
 
 
-def test_unchanged_scrape_repairs_wrong_index(tmp_path, monkeypatch):
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "authors.json").write_text('{"authors": []}')
-    paper = make_paper("A", "2026-12-01")
-    paper["_listing_source"] = "html"
-    history_mod.save_listing(tmp_path / "today.json", "2026-12-01", [paper])
-    (tmp_path / "index.json").write_text('{"current": "2026-12-02"}')
-    monkeypatch.setattr(scrape_workflows, "fetch_latest_papers_with_fallback", lambda **kwargs: [paper])
-    scrape_workflows.run_scrape(tmp_path, tmp_path, "2026-12-01")
-    assert json.loads((tmp_path / "index.json").read_text())["current"] == "2026-12-01"
 
 
 def test_index_requires_saved_listing(tmp_path):

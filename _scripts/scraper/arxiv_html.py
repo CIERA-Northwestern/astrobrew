@@ -1,6 +1,8 @@
 """arXiv HTML listing fetching and parsing."""
 
 import re
+import time
+import urllib.error
 from datetime import datetime
 from html.parser import HTMLParser
 
@@ -20,13 +22,22 @@ def listing_show_size(show):
 def build_listing_url(show=FETCH_SIZE, source="new"):
     """Build the arXiv HTML listing URL."""
     if source == "new":
-        return NEW_LISTING_URL
+        return f"{NEW_LISTING_URL}?skip=0&show={LISTING_SHOW_SIZES[-1]}"
     return f"{RECENT_LISTING_URL}?show={listing_show_size(show)}"
 
 
 def fetch_html(url):
     """Fetch an HTML page from arXiv and return decoded text."""
-    return fetch_text(url)
+    for attempt in range(3):
+        try:
+            return fetch_text(url, timeout=30)
+        except urllib.error.HTTPError as error:
+            if error.code not in {403, 406, 500, 502, 503, 504} or attempt == 2:
+                raise
+        except (TimeoutError, urllib.error.URLError):
+            if attempt == 2:
+                raise
+        time.sleep(3 * (attempt + 1))
 
 
 def parse_listing_date_heading(text):
@@ -48,6 +59,7 @@ class ArxivListingParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.papers = []
         self.current_date = ""
+        self.section_counts = {}
         self._tag_stack = []
         self._current_dt = None
         self._current_paper = None
@@ -156,6 +168,12 @@ class ArxivListingParser(HTMLParser):
             self._current_section = "cross"
         elif heading.startswith("replacement submissions"):
             self._current_section = "replacement"
+        if heading.startswith(("new submissions", "cross submissions")):
+            counts = re.search(r"showing ([\d,]+) of ([\d,]+) entr", heading)
+            if counts:
+                self.section_counts[self._current_section] = tuple(
+                    int(value.replace(",", "")) for value in counts.groups()
+                )
 
     def _apply_captured_div(self, field, text):
         if self._current_paper is None:
@@ -199,11 +217,25 @@ class ArxivListingParser(HTMLParser):
         return paper_data
 
 
-def parse_listing_html(html, include_listing_date=False):
+def parse_listing_html(html, include_listing_date=False, validate_complete=False):
     """Parse arXiv listing HTML and return paper dictionaries."""
     parser = ArxivListingParser()
     parser.feed(html)
     papers = parser.papers
+    if validate_complete:
+        if not re.search(r"</html\s*>", html, re.I):
+            raise ValueError("Truncated HTML response: missing end of document")
+        if "new" not in parser.section_counts or not parser.current_date:
+            raise ValueError("HTML listing is missing its date or new-submission counts")
+        for shown, total in parser.section_counts.values():
+            if shown != total:
+                raise ValueError("HTML listing is paginated/incomplete; refusing a partial update")
+        expected = sum(total for _, total in parser.section_counts.values())
+        if not papers or len(papers) != expected or parser._current_paper is not None:
+            raise ValueError(f"Incomplete HTML listing: parsed {len(papers)} papers, expected {expected}")
+        validate_listing_papers(papers)
+        if len({paper["_listing_date"] for paper in papers}) != 1:
+            raise ValueError("New listing contains multiple announcement dates")
     if not include_listing_date:
         for paper in papers:
             paper.pop("_listing_date", None)
@@ -218,5 +250,27 @@ def fetch_latest_papers_from_listing(n=FETCH_SIZE, include_listing_date=False, s
     else:
         print(f"  Fetching arXiv HTML recent listing show={listing_show_size(n)} ...", flush=True)
     html = fetch_html(url)
-    papers = parse_listing_html(html, include_listing_date=include_listing_date)
-    return papers[:n]
+    papers = parse_listing_html(
+        html, include_listing_date=include_listing_date, validate_complete=source == "new",
+    )
+    # Never silently discard papers from the current announcement.
+    return papers if source == "new" else papers[:n]
+
+
+def validate_listing_papers(papers):
+    """Reject malformed snapshots before any history files are changed."""
+    ids = set()
+    for paper in papers:
+        identifier = paper.get("id", "")
+        if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-z.-]+/\d{7})", identifier):
+            raise ValueError(f"Invalid arXiv ID: {identifier!r}")
+        if identifier in ids:
+            raise ValueError(f"Duplicate arXiv ID: {identifier}")
+        ids.add(identifier)
+        date = paper.get("_listing_date")
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except (TypeError, ValueError) as error:
+            raise ValueError("Missing or invalid HTML listing date") from error
+        if not paper.get("title") or not paper.get("authors") or not paper.get("categories"):
+            raise ValueError(f"Missing required metadata for {identifier}")

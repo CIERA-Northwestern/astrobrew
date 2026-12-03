@@ -54,6 +54,8 @@ def listing_payload(date, papers, fetched_at=None):
         "total": len(clean_papers),
         "papers": clean_papers,
     }
+    if papers and all(paper.get("_listing_source") == "html" for paper in papers):
+        output["scrape_source"] = "html"
     if fetched_at is not None:
         output = {"fetched_at": fetched_at, **output}
     return output
@@ -65,11 +67,7 @@ def listing_content_matches(path, date, papers):
     if existing is None:
         return False
     expected = listing_payload(date, papers)
-    return {
-        "date": existing.get("date"),
-        "total": existing.get("total"),
-        "papers": existing.get("papers", []),
-    } == expected
+    return {key: existing.get(key) for key in expected} == expected
 
 
 def save_listing(path, date, papers, skip_unchanged=False):
@@ -79,8 +77,13 @@ def save_listing(path, date, papers, skip_unchanged=False):
         return False
 
     output = listing_payload(date, papers, fetched_at=utc_now_iso())
-    with open(path, "w") as f:
-        json.dump(output, f, indent=2)
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        with open(temporary, "w") as f:
+            json.dump(output, f, indent=2)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
     print(f"  Saved {path.name} with {len(output['papers'])} papers.")
     return True
 
@@ -208,3 +211,16 @@ def update_history_for_date(
     annotate_discussed_papers(all_papers, discussed_papers)
     save_listing(history_path(data_dir, 0), arxiv_date, all_papers)
     return len(new_papers)
+
+
+def save_published_listing(data_dir, listing_date, papers):
+    """Save an exact, complete HTML snapshot without regressing the current date."""
+    if not papers:
+        raise ValueError("Refusing to save an empty published listing")
+    current = load_listing(history_path(data_dir, 0))
+    if current and current.get("date", "") > listing_date:
+        raise ValueError(f"Refusing older HTML listing {listing_date}; saved date is {current['date']}")
+    if current and current.get("date") != listing_date:
+        rotate_history(data_dir)
+    save_listing(history_path(data_dir, 0), listing_date, papers, skip_unchanged=True)
+    update_index(data_dir)

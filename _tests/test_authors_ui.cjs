@@ -131,3 +131,12 @@ test('fetched timestamps use Chicago standard or daylight time', () => {
   assert.match(context.formatChicagoTimestamp('2026-07-15T02:30:00Z'), /Jul 14, 2026.*9:30 PM CDT/);
   assert.equal(context.formatChicagoTimestamp('invalid'), 'unknown time');
 });
+
+
+test('fetched note shows recorded source without guessing for older listings', () => {
+  const data = { fetched_at: '2026-01-15T02:30:00Z', scrape_source: 'html' };
+  assert.match(context.formatFetchedNote(data), /CST · HTML$/);
+  assert.match(context.formatFetchedNote({ ...data, scrape_source: 'api' }), /CST · API$/);
+  assert.match(context.formatFetchedNote({ fetched_at: data.fetched_at }), /source unrecorded$/);
+  assert.equal(context.formatFetchedNote({}), '');
+});

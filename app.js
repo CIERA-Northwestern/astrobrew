@@ -154,7 +154,7 @@ async function loadDay(offset) {
     allPapers = buildListingPapers(data);
 
     document.getElementById("fetched-at").textContent =
-      data.fetched_at ? `fetched ${formatChicagoTimestamp(data.fetched_at)}` : "";
+      formatFetchedNote(data);
     updateDateLabel(data.date || currentDate);
   } catch (e) {
     allPapers = [];
@@ -704,6 +704,12 @@ function buildDiscussedCard(paper) {
 
   card.append(meta, titleDiv, authorsDiv);
   return card;
+}
+
+function formatFetchedNote(data) {
+  if (!data.fetched_at) return "";
+  const source = { html: "HTML", api: "API" }[data.scrape_source] || "source unrecorded";
+  return `fetched ${formatChicagoTimestamp(data.fetched_at)} · ${source}`;
 }
 
 function formatChicagoTimestamp(timestamp) {

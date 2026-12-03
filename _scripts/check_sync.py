@@ -9,7 +9,7 @@ from pathlib import Path
 from scraper.arxiv_html import fetch_latest_papers_from_listing
 
 
-def validate_sync(data_dir, published_date):
+def validate_sync(data_dir, published_date, published_ids=None):
     """Reject stale, inconsistent, or empty published data; return a summary."""
     listing = json.loads((data_dir / "today.json").read_text())
     index = json.loads((data_dir / "index.json").read_text())
@@ -24,6 +24,8 @@ def validate_sync(data_dir, published_date):
     ids = [paper.get("id") for paper in papers]
     if not all(ids) or len(ids) != len(set(ids)):
         raise ValueError("Saved listing contains missing or duplicate paper IDs")
+    if published_ids is not None and set(ids) != set(published_ids):
+        raise ValueError("Saved paper membership differs from the complete published HTML listing")
     return (f"Listing is current: {date}; {len(papers)} papers. "
             f"Data last changed at {listing.get('fetched_at', 'unknown')}. "
             "No new commit is needed when the listing is unchanged.")
@@ -39,16 +41,19 @@ def report(message):
 
 
 def main():
-    """Independently fetch arXiv's HTML date instead of trusting API timestamps."""
+    """Independently verify the complete saved snapshot against published HTML."""
     report(f"Sync verification at {datetime.now(timezone.utc).isoformat()}")
     try:
-        papers = fetch_latest_papers_from_listing(n=200, include_listing_date=True)
+        papers = fetch_latest_papers_from_listing(n=2000, include_listing_date=True)
         dates = {paper.get("_listing_date") for paper in papers}
         if len(dates) != 1 or not next(iter(dates), None):
             raise ValueError("Could not establish one authoritative arXiv listing date")
         published_date = dates.pop()
         report(f"arXiv published listing: {published_date}")
-        report(validate_sync(Path(__file__).resolve().parent.parent / "data", published_date))
+        report(validate_sync(
+            Path(__file__).resolve().parent.parent / "data", published_date,
+            published_ids={paper["id"] for paper in papers},
+        ))
     except Exception as error:
         report(f"Sync verification FAILED: {error}")
         raise SystemExit(1) from error

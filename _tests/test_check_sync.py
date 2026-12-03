@@ -54,3 +54,17 @@ def test_unverifiable_arxiv_response_fails(papers):
          pytest.raises(SystemExit) as error:
         check_sync.main()
     assert error.value.code == 1
+
+
+def test_missing_published_membership_fails(saved_listing):
+    with pytest.raises(ValueError, match="membership differs"):
+        check_sync.validate_sync(saved_listing, "2026-12-01", {"2611.12345", "2611.99999"})
+
+
+def test_extra_saved_membership_fails(saved_listing):
+    with pytest.raises(ValueError, match="membership differs"):
+        check_sync.validate_sync(saved_listing, "2026-12-01", {"2611.99999"})
+
+
+def test_exact_published_membership_passes(saved_listing):
+    assert "Listing is current" in check_sync.validate_sync(saved_listing, "2026-12-01", {"2611.12345"})

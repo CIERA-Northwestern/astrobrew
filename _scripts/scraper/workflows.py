@@ -3,15 +3,14 @@
 import json
 
 from .authors import annotate_papers, load_favorite_authors
-from .arxiv_html import fetch_latest_papers_from_listing
-from .config import BOOTSTRAP_FETCH_SIZE, FETCH_SIZE, HISTORY_DAYS
+from .arxiv_html import fetch_latest_papers_from_listing, validate_listing_papers
+from .config import BOOTSTRAP_FETCH_SIZE, HISTORY_DAYS
 from .discussed import annotate_discussed_papers, load_discussed_papers
-from .fetch import fetch_latest_papers_with_fallback
 from .history import (
     group_papers_by_listing_date,
     history_path,
     save_listing,
-    update_history_for_date,
+    save_published_listing,
     update_index,
 )
 from .metadata import enrich_html_papers, papers_missing_abstract
@@ -89,78 +88,32 @@ def bootstrap_history(data_dir, repo_root, api_enrich=False):
     print("Done.")
 
 
-def listing_dates_are_authoritative(papers):
-    """Return True when papers came from arXiv HTML listing headings."""
-    return bool(papers) and all(paper.get("_listing_source") == "html" for paper in papers)
-
-
-def align_listing_dates_from_recent_html(papers):
-    """Overwrite API-derived listing dates with arXiv HTML recent-listing dates."""
-    recent = fetch_latest_papers_from_listing(
-        n=FETCH_SIZE,
-        include_listing_date=True,
-        source="recent",
-    )
-    listing_by_id = {
-        paper["id"]: paper.get("_listing_date")
-        for paper in recent
-        if paper.get("id") and paper.get("_listing_date")
-    }
-    aligned = 0
-    for paper in papers:
-        listing_date = listing_by_id.get(paper.get("id"))
-        if listing_date:
-            paper["_listing_date"] = listing_date
-            aligned += 1
-    print(f"  Verified arXiv listing dates from HTML for {aligned}/{len(papers)} papers.")
-    return aligned == len(papers)
-
-
-def run_scrape(data_dir, repo_root, arxiv_date, explicit_date=False, bootstrap_n=None, api_enrich=False):
-    """Run the normal scrape workflow for one target listing date."""
-    print(f"Fetching latest {FETCH_SIZE} arXiv astro-ph papers ...")
-    fetched = fetch_latest_papers_with_fallback(n=FETCH_SIZE, include_listing_date=True)
+def run_scrape(data_dir, repo_root, arxiv_date=None, explicit_date=False, bootstrap_n=None, api_enrich=False):
+    """Use HTML announcement dates and membership; the API is optional enrichment only."""
+    source = "recent" if explicit_date else "new"
+    print(f"Fetching the published arXiv astro-ph HTML {source} listing ...", flush=True)
+    fetched = fetch_latest_papers_from_listing(n=2000, include_listing_date=True, source=source)
     if not fetched:
-        print("  No papers fetched. Skipping.")
-        return
-    authoritative_dates = listing_dates_are_authoritative(fetched)
-    if not authoritative_dates:
-        try:
-            authoritative_dates = align_listing_dates_from_recent_html(fetched)
-        except Exception as e:
-            print(f"  Could not verify API listing dates from HTML: {type(e).__name__}.")
-    if papers_missing_abstract(fetched):
-        enrich_html_papers(fetched, data_dir=data_dir, use_api=api_enrich)
-
-    print(f"  Fetched {len(fetched)} papers.")
-
-    fav_authors, discussed_papers = load_annotation_context(repo_root, data_dir)
-    print(f"  Annotating local author matches ({len(fav_authors)} favorites) ...")
-    annotate_papers(fetched, fav_authors)
-
+        raise ValueError("No papers in HTML response; keeping saved listings unchanged")
+    validate_listing_papers(fetched)
     grouped = group_papers_by_listing_date(fetched)
-    if not explicit_date and grouped:
-        if arxiv_date not in grouped:
-            if authoritative_dates:
-                fetched_date = max(grouped.keys())
-                print(f"  Using fetched arXiv listing date {fetched_date} instead of clock estimate {arxiv_date}.")
-                arxiv_date = fetched_date
-            else:
-                print(f"  No verified papers matched arXiv date {arxiv_date}. Skipping.")
-                return
-    target_papers = grouped.get(arxiv_date, [])
-    if not target_papers:
-        print(f"  No fetched papers matched arXiv date {arxiv_date}. Skipping.")
-        return
-
-    update_history_for_date(
-        data_dir,
-        arxiv_date,
-        target_papers,
-        bootstrap_n=bootstrap_n,
-        discussed_papers=discussed_papers,
-        allow_same_date_append=authoritative_dates,
-    )
-    # Repair an old index even when the paper list did not change.
-    update_index(data_dir)
+    if explicit_date:
+        listing_date = arxiv_date
+    else:
+        if len(grouped) != 1:
+            raise ValueError("The published new listing must contain exactly one announcement date")
+        listing_date = next(iter(grouped))
+    papers = grouped.get(listing_date, [])
+    if not papers:
+        raise ValueError(f"Requested date {listing_date} is not in the HTML listing")
+    print(f"Published arXiv listing: {listing_date}; {len(papers)} papers.", flush=True)
+    if papers_missing_abstract(papers):
+        enrich_html_papers(papers, data_dir=data_dir, use_api=api_enrich)
+    fav_authors, discussed_papers = load_annotation_context(repo_root, data_dir)
+    annotate_all(papers, fav_authors, discussed_papers)
+    if bootstrap_n is not None:
+        if bootstrap_n < 1:
+            raise ValueError("Bootstrap size must be positive")
+        papers = sorted(papers, key=lambda paper: paper["id"], reverse=True)[:bootstrap_n]
+    save_published_listing(data_dir, listing_date, papers)
     print("Done.")

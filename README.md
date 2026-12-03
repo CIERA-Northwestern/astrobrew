@@ -56,8 +56,8 @@ not guarantees. Manual dispatch remains available. Concurrent scrape runs are
 serialized. arXiv may defer announcements for holidays.
 
 Each run logs its trigger and previous listing, scrapes, then independently checks
-the saved listing date against arXiv's live HTML listing. It also validates the
-index, paper count, and unique IDs. Failed checks retry up to three times and then
+the saved listing date and exact paper IDs against arXiv's live HTML listing.
+It also validates the index, paper count, and unique IDs. Failed checks retry up to three times and then
 fail the workflow instead of silently succeeding. The Actions summary reports
 freshness and whether a data commit was created. An unchanged but current listing
 passes without a commit; `fetched_at` records the last data change, not every check.
@@ -146,8 +146,8 @@ python _scripts/scrape.py --bootstrap-history
 # Optional: also call the arXiv API to fill missing abstracts after HTML bootstrap
 python _scripts/scrape.py --bootstrap-history --api-enrich
 
-# Subsequent runs (automated by GitHub Action): fetch latest 200 and update rolling history
-# If the arXiv API is throttled or unavailable, the scraper falls back to arXiv's /new HTML listing.
+# Subsequent runs: fetch the complete published /new HTML listing
+# Dates and membership come from HTML; the normal run never calls the API.
 python _scripts/scrape.py
 
 # When today-5.json is purged, it is stored in data/archive/YYYY.sqlite
@@ -167,6 +167,28 @@ python -m http.server 8000
 ## Acknowledgment
 
 Thank you to arXiv for use of its open access interoperability.
+
+## HTML-first arXiv synchronization
+
+Normal runs use the date and paper membership of arXiv's published `/new` HTML
+page, including new submissions and cross-listings, excluding replacements. They
+do not infer a date from the clock or query the API. The fetch requests the largest
+supported page (2,000 entries) and checks the advertised new/cross-list counts.
+Incomplete, paginated, malformed, duplicate, and older responses fail before
+changing history, rather than silently publishing a partial or regressed listing.
+
+Same-day updates replace the saved snapshot with the validated HTML membership,
+correcting stale papers as well as adding new ones. Unchanged data preserves its
+original `fetched_at`. History rotates only when the published date advances.
+JSON listings are written through temporary files and atomically replaced.
+Transient HTML network/server errors retry with backoff; the workflow also retries
+the complete scrape and verification. HTTP 429 is left to the workflow's longer
+retry delay. A changed arXiv listing between scrape and verification causes a retry.
+
+Missing abstracts are filled from retained local metadata. `--api-enrich` optionally
+requests missing metadata by paper ID; enrichment failures do not block the HTML
+listing. An explicit date argument selects a date in the recent HTML listings and
+fails if unavailable or older than the current saved listing.
 
 ## Browser caching
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Command-line entrypoint for the arXiv astro-ph scraper.
 
-Normal runs fetch the latest 200 papers and update data/today.json. Older
+Normal runs fetch the complete published HTML listing and update data/today.json. Older
 listing days are kept in data/today-1.json through data/today-5.json.
 
 Usage:
@@ -15,7 +15,6 @@ Usage:
 import sys
 from pathlib import Path
 
-from scraper.dates import get_target_date
 from scraper.workflows import bootstrap_history, reannotate, run_scrape
 
 
@@ -44,8 +43,8 @@ def main():
         args = args[:idx] + args[idx + 2:]
 
     explicit_date = bool(args)
-    arxiv_date = args[0] if explicit_date else get_target_date()
-    print(f"arXiv date: {arxiv_date}")
+    arxiv_date = args[0] if explicit_date else None
+    print(f"Requested arXiv date: {arxiv_date or 'latest published HTML listing'}")
 
     run_scrape(
         data_dir=data_dir,

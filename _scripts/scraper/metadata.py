@@ -133,7 +133,11 @@ def enrich_html_papers(papers, data_dir=None, use_api=False):
         print(f"  Metadata available for {known_filled}/{len(papers)} HTML papers after local enrichment.")
 
     if use_api:
-        enriched = enrich_from_api(papers)
+        try:
+            enriched = enrich_from_api(papers)
+        except Exception as error:
+            print(f"  Optional API enrichment failed; keeping HTML metadata: {error}")
+            enriched = 0
         if enriched:
             print(f"  Filled abstracts for {enriched} HTML papers from arXiv API metadata.")
 
